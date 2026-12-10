@@ -45,7 +45,7 @@
         color: #e2e8f0;
         font-family: 'Inter', system-ui, sans-serif;
         min-height: 100vh;
-        padding-bottom: 4rem; /* Extra bottom space to avoid white flash on scroll */
+        padding-bottom: 4rem;
       }
       .font-mono { font-family: 'JetBrains Mono', monospace; }
       .glass {
@@ -123,20 +123,19 @@
       @media (max-width: 640px) {
         .glass { padding: 1.5rem; }
       }
-      /* New styles for pilots */
       .pilot-hash {
         font-family: 'JetBrains Mono', monospace;
         word-break: break-all;
         overflow-wrap: anywhere;
-        color: #00f0ff; /* Use your neon for better contrast */
-        background: rgba(0, 240, 255, 0.05); /* Subtle neon tint */
+        color: #00f0ff;
+        background: rgba(0, 240, 255, 0.05);
         padding: 4px 8px;
         border-radius: 4px;
         display: inline-block;
         margin: 4px 0;
       }
       .pilot-card {
-        background: rgba(20, 20, 40, 0.8) !important; /* Darker glass-like to match theme */
+        background: rgba(20, 20, 40, 0.8) !important;
         border: 1px solid rgba(0, 240, 255, 0.3);
         color: #e2e8f0;
         margin: 20px 0;
@@ -165,7 +164,7 @@
                 🦊 Connect MetaMask
             </button>
             <p class="mt-6 text-gray-300">
-                Connected Account: 
+                Connected Account:
                 <span id="accountAddress" class="status inline-block ml-2 font-mono">Not connected</span>
             </p>
         </div>
@@ -206,6 +205,12 @@
 
             <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Audit Report SHA-256 Hash (64 chars):</strong></label>
             <input type="text" id="reportHash" class="mb-6"/>
+
+            <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Audit Report URI (IPFS/Arweave Link):</strong></label>
+            <input type="text" id="reportURI" placeholder="ipfs://..." class="mb-6"/>
+
+            <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Supersedes (Previous Proof Hash, optional):</strong></label>
+            <input type="text" id="supersedes" placeholder="0x0000... (leave blank if new)" class="mb-6"/>
 
             <p class="text-sm font-medium text-gray-300 mb-4"><strong>Findings Summary (Optional):</strong></p>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
@@ -261,8 +266,8 @@
             <h3 class="text-2xl font-semibold text-oaps-neon mb-6">4. Register on OAPS Registry</h3>
             <p class="mb-4">
                 <strong>Contract:</strong>
-                <code class="contract-display text-oaps-neon">
-                    0x83e7593D3c8343437d92094d9485D6eDBfF89131
+                <code class="contract-display text-oaps-neon" id="registryContractDisplay">
+                    0xE2b894dC39DA79331c99B509cF70A4a470323217
                 </code>
                 <span class="network-badge sepolia ml-3">Sepolia</span>
             </p>
@@ -291,7 +296,7 @@
             <div class="pilot-card">
               <strong>Guard Check Pilot</strong><br>
               Security pattern demo & audit proof<br>
-              <strong>Proof Hash:</strong> 
+              <strong>Proof Hash:</strong>
               <span class="pilot-hash">0x28d823138f5aa3a59b2a3c84155f4d0a8720a76dac090801a20339bc0effbae5</span><br>
               Registered Tx: <a href="https://sepolia.etherscan.io/tx/0x87045637eea366f13dd2e2df9dc29032f74583999ceb8d38fd129b6f6b05d6c4" target="_blank" style="color: #00f0ff;">
                 View on Etherscan
@@ -301,7 +306,7 @@
             <div class="pilot-card">
               <strong>State Machine Pilot</strong><br>
               Canonical pattern implementation & audit documentation<br>
-              <strong>Proof Hash:</strong> 
+              <strong>Proof Hash:</strong>
               <span class="pilot-hash">0xae4b7dec74637b139448015c632a2baabffc9c2b70783df5e1bffeaa06da60d3</span><br>
               Registered Tx: <a href="https://sepolia.etherscan.io/tx/0xee9e28b54ceeb871e1279a5dcccf99ca540af0b3b16571ecc17c619c28b01f07" target="_blank" style="color: #00f0ff;">
                 View on Etherscan
@@ -316,14 +321,14 @@
             <p><strong>⚠️ Safety Notice:</strong> This dApp automatically enforces Sepolia Testnet to prevent accidental real ETH transactions.</p>
             <p class="mt-2"><strong>Workflow:</strong> Build Proof → Connect → Sign → Register → Verify.</p>
             <p class="mt-2">
-                <strong>Network:</strong> Sepolia Testnet only | 
-                <strong>Contract:</strong> Verified on 
-                <a href="https://sepolia.etherscan.io/address/0x83e7593D3c8343437d92094d9485D6eDBfF89131" target="_blank" class="text-oaps-neon hover:underline">
+                <strong>Network:</strong> Sepolia Testnet only |
+                <strong>Contract:</strong> Verified on
+                <a href="https://sepolia.etherscan.io/address/0xE2b894dC39DA79331c99B509cF70A4a470323217" target="_blank" class="text-oaps-neon hover:underline" id="etherscanContractLink">
                     Etherscan
                 </a>
             </p>
             <p class="mt-2">
-                <strong>OAPS v0.1 Specification:</strong> 
+                <strong>OAPS v0.1 Specification:</strong>
                 <button onclick="showSpecPreview()" class="text-oaps-neon hover:underline bg-transparent border-none cursor-pointer">
                     View Preview
                 </button>
@@ -348,16 +353,18 @@
         const SEPOLIA_CONFIG = {
             chainId: "0xaa36a7",
             chainName: "Sepolia",
-            registry: "0x83e7593D3c8343437d92094d9485D6eDBfF89131",
+            registry: "0xE2b894dC39DA79331c99B509cF70A4a470323217", // Updated to V1
             explorer: "https://sepolia.etherscan.io",
             rpcUrl: "https://rpc.sepolia.org"
         };
 
-        // ✅ CORRECT ABI (From Your Deployed Contract)
+        // ✅ UPDATED ABI FOR V1
         const contractABI = [
-            "function registerProof(bytes32 _proofHash, bytes memory _signature) external returns (bool)",
-            "function registrationTime(bytes32 _proofHash) external view returns (uint256)",
-            "function verifyProof(bytes32 _proofHash) external view returns (uint256)"
+            "function registerProof(bytes32 _proofHash, bytes _signature, string _reportURI, bytes32 _supersedes) external returns (bool)",
+            "function revokeProof(bytes32 _proofHash) external returns (bool)",
+            "function verifyProof(bytes32 _proofHash) external view returns (tuple(address auditor, uint256 timestamp, string reportURI, bytes32 supersedes, bool revoked))",
+            "event ProofRegistered(bytes32 indexed proofHash, address indexed auditor, string reportURI, bytes32 supersedes, uint256 timestamp)",
+            "event ProofRevoked(bytes32 indexed proofHash, address indexed auditor, uint256 timestamp)"
         ];
 
         // ==================== STATE ====================
@@ -396,34 +403,32 @@
                 const auditorId = document.getElementById('auditorId').value.trim();
                 const commitHash = document.getElementById('commitHash').value.trim();
                 const reportHash = document.getElementById('reportHash').value.trim();
+                const reportURI = document.getElementById('reportURI').value.trim();
+                let supersedes = document.getElementById('supersedes').value.trim();
+
+                // Default supersedes to the zero hash if left blank
+                if (!supersedes) {
+                    supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
+                }
+
                 const findingsCritical = parseInt(document.getElementById('findingsCritical').value) || 0;
                 const findingsHigh = parseInt(document.getElementById('findingsHigh').value) || 0;
                 const findingsMedium = parseInt(document.getElementById('findingsMedium').value) || 0;
                 const findingsLow = parseInt(document.getElementById('findingsLow').value) || 0;
 
                 console.log("📝 Form values collected:", {
-                    auditId, projectName, projectAddress, blockchain, 
-                    auditorId, commitHash, reportHash
+                    auditId, projectName, projectAddress, blockchain,
+                    auditorId, commitHash, reportHash, reportURI, supersedes
                 });
 
-                if (!auditId) {
-                    alert('❌ Audit ID is required');
-                    return;
-                }
-                if (!auditId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)) {
-                    alert('❌ Please enter a valid UUID v4 for Audit ID');
-                    return;
-                }
-                if (!projectAddress.startsWith('0x') || projectAddress.length !== 42) {
-                    alert('❌ Please enter a valid 42-character Ethereum address (starting with 0x)');
-                    return;
-                }
-                if (!commitHash.match(/^[a-f0-9]{40}$/i)) {
-                    alert('❌ Commit hash must be 40-character SHA-1 hash');
-                    return;
-                }
-                if (!reportHash.match(/^[a-f0-9]{64}$/i)) {
-                    alert('❌ Report hash must be 64-character SHA-256 hash');
+                if (!auditId) { alert('❌ Audit ID is required'); return; }
+                if (!auditId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)) { alert('❌ Please enter a valid UUID v4 for Audit ID'); return; }
+                if (!projectAddress.startsWith('0x') || projectAddress.length !== 42) { alert('❌ Please enter a valid 42-character Ethereum address (starting with 0x)'); return; }
+                if (!commitHash.match(/^[a-f0-9]{40}$/i)) { alert('❌ Commit hash must be 40-character SHA-1 hash'); return; }
+                if (!reportHash.match(/^[a-f0-9]{64}$/i)) { alert('❌ Report hash must be 64-character SHA-256 hash'); return; }
+                if (!reportURI) { alert('❌ Report URI is required (e.g., ipfs://...)'); return; }
+                if (supersedes !== "0x0000000000000000000000000000000000000000000000000000000000000000" && !supersedes.match(/^0x[a-f0-9]{64}$/i)) {
+                    alert('❌ Supersedes must be a 66-character hex string (0x + 64 chars)');
                     return;
                 }
 
@@ -443,15 +448,17 @@
                         files: []
                     },
                     reportHash: reportHash,
+                    reportURI: reportURI,
+                    supersedes: supersedes,
                     timestamp: new Date().toISOString().split('.')[0] + 'Z'
                 };
 
                 if (findingsCritical > 0 || findingsHigh > 0 || findingsMedium > 0 || findingsLow > 0) {
-                    proof.findingsSummary = { 
-                        critical: findingsCritical, 
-                        high: findingsHigh, 
-                        medium: findingsMedium, 
-                        low: findingsLow 
+                    proof.findingsSummary = {
+                        critical: findingsCritical,
+                        high: findingsHigh,
+                        medium: findingsMedium,
+                        low: findingsLow
                     };
                 }
 
@@ -484,7 +491,7 @@
         async function checkAndSwitchToSepolia() {
             const networkStatus = document.getElementById('networkStatus');
             if (typeof window.ethereum === 'undefined') {
-                networkStatus.innerHTML = '<span class="error">❌ MetaMask not detected.</span>';
+                networkStatus.innerHTML = '<span class="error"> ❌ MetaMask not detected.</span>';
                 return false;
             }
             try {
@@ -531,7 +538,7 @@
                     return false;
                 }
             } catch (error) {
-                networkStatus.innerHTML = `<span class="error">❌ Network error: ${error.message}</span>`;
+                networkStatus.innerHTML = `<span class="error"> ❌ Network error: ${error.message}</span>`;
                 return false;
             }
         }
@@ -561,7 +568,7 @@
                     if (chainId === SEPOLIA_CONFIG.chainId) {
                         location.reload();
                     } else {
-                        document.getElementById('networkStatus').innerHTML = 
+                        document.getElementById('networkStatus').innerHTML =
                             `<span class="error">⚠️ Switched away from Sepolia. Please switch back.</span>`;
                         document.getElementById('connectButton').disabled = true;
                     }
@@ -573,80 +580,106 @@
         };
 
         document.getElementById('signButton').onclick = async () => {
-            if (!signer) { 
-                alert("Please connect wallet first!"); 
-                return; 
+            if (!signer) {
+                alert("Please connect wallet first!");
+                return;
             }
             const proofHash = document.getElementById('proofHashInput').value.trim();
             if (!proofHash.startsWith('0x') || proofHash.length !== 66) {
-                alert("Invalid hash. Must be 66 chars (0x + 64 hex)."); 
+                alert("Invalid hash. Must be 66 chars (0x + 64 hex).");
                 return;
             }
             try {
-                const signature = await signer.signMessage(ethers.utils.arrayify(proofHash));
+                const reportURI = document.getElementById('reportURI').value.trim();
+                let supersedes = document.getElementById('supersedes').value.trim();
+                if (!supersedes) {
+                    supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
+                }
+                
+                // Bundle the proofHash, reportURI, and supersedes to prevent front-running
+                const payloadHash = ethers.utils.solidityKeccak256(
+                    ["bytes32", "string", "bytes32"],
+                    [proofHash, reportURI, supersedes]
+                );
+                
+                // Sign the bundled payload hash
+                const signature = await signer.signMessage(ethers.utils.arrayify(payloadHash));
+                
                 document.getElementById('signatureOutput').textContent = signature;
                 document.getElementById('signatureOutput').style.color = "blue";
                 document.getElementById('registerButton').disabled = false;
                 document.getElementById('signButton').disabled = true;
                 document.getElementById('signButton').textContent = "✅ Signed";
-            } catch (err) { 
-                alert("Signing failed: " + err.message); 
+            } catch (err) {
+                alert("Signing failed: " + err.message);
             }
         };
 
         document.getElementById('registerButton').onclick = async () => {
-            if (!contract) { 
-                alert("Contract not initialized."); 
-                return; 
+            if (!contract) {
+                alert("Contract not initialized.");
+                return;
             }
             const proofHash = document.getElementById('proofHashInput').value.trim();
             const signature = document.getElementById('signatureOutput').textContent;
-            if (signature === '-') { 
-                alert("Please sign the hash first."); 
-                return; 
+            if (signature === '-') {
+                alert("Please sign the hash first.");
+                return;
             }
             try {
-                const tx = await contract.registerProof(proofHash, signature);
-                document.getElementById('transactionResult').innerHTML = 
+                const reportURI = document.getElementById('reportURI').value.trim();
+                let supersedes = document.getElementById('supersedes').value.trim();
+                if (!supersedes) {
+                    supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
+                }
+                
+                const tx = await contract.registerProof(proofHash, signature, reportURI, supersedes);
+                
+                document.getElementById('transactionResult').innerHTML =
                     `<span class="success">✅ Transaction sent: ${tx.hash}</span><br>
-                     <a href="\( {SEPOLIA_CONFIG.explorer}/tx/ \){tx.hash}" target="_blank">View on Etherscan</a>`;
+                     <a href="${SEPOLIA_CONFIG.explorer}/tx/${tx.hash}" target="_blank">View on Etherscan</a>`;
+                
                 const receipt = await tx.wait();
-                document.getElementById('transactionResult').innerHTML += 
+                document.getElementById('transactionResult').innerHTML +=
                     `<br><span class="success">✔️ Confirmed in block ${receipt.blockNumber}</span>`;
                 document.getElementById('verifyButton').disabled = false;
                 document.getElementById('registerButton').disabled = true;
                 document.getElementById('registerButton').textContent = "✅ Registered";
             } catch (err) {
-                document.getElementById('transactionResult').innerHTML = 
+                document.getElementById('transactionResult').innerHTML =
                     `<span class="error">❌ Failed: ${err.message}</span>`;
             }
         };
 
         document.getElementById('verifyButton').onclick = async () => {
-            if (!contract) { 
-                alert("Contract not initialized."); 
-                return; 
+            if (!contract) {
+                alert("Contract not initialized.");
+                return;
             }
             const proofHash = document.getElementById('proofHashInput').value.trim();
-            if (!proofHash.startsWith('0x')) { 
-                alert("Enter a valid proof hash."); 
-                return; 
+            if (!proofHash.startsWith('0x')) {
+                alert("Enter a valid proof hash.");
+                return;
             }
             try {
-                const timestamp = await contract.registrationTime(proofHash);
+                const record = await contract.verifyProof(proofHash);
+                const timestamp = record.timestamp; 
+                
                 if (timestamp.toString() === '0') {
-                    document.getElementById('verificationResult').innerHTML = 
+                    document.getElementById('verificationResult').innerHTML =
                         `<span class="error">❌ Proof not found in registry (timestamp: 0)</span>`;
                 } else {
                     const dateStr = new Date(Number(timestamp) * 1000).toISOString();
-                    document.getElementById('verificationResult').innerHTML = 
+                    document.getElementById('verificationResult').innerHTML =
                         `<span class="success">✅ Proof Registered!</span><br>
-                         <strong>Registration Time:</strong> ${dateStr}`;
+                         <strong>Registration Time:</strong> ${dateStr}<br>
+                         <strong>Report URI:</strong> ${record.reportURI}<br>
+                         <strong>Revoked:</strong> ${record.revoked}`;
                     document.getElementById('verifyButton').disabled = true;
                     document.getElementById('verifyButton').textContent = "✅ Verified";
                 }
             } catch (err) {
-                document.getElementById('verificationResult').innerHTML = 
+                document.getElementById('verificationResult').innerHTML =
                     `<span class="error">❌ Error: ${err.message}</span>`;
             }
         };
@@ -654,6 +687,8 @@
         // Initialize
         window.addEventListener('load', async () => {
             await checkAndSwitchToSepolia();
+            document.getElementById('registryContractDisplay').innerText = SEPOLIA_CONFIG.registry;
+            document.getElementById('etherscanContractLink').href = `${SEPOLIA_CONFIG.explorer}/address/${SEPOLIA_CONFIG.registry}`;
         });
 
         // Specification Preview Modal
@@ -672,17 +707,6 @@
             document.getElementById('specModal').style.display = 'none';
         }
     </script>
-
-    <!-- Modal for Specification Preview -->
-    <div id="specModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;overflow-y:auto;">
-        <div style="max-width:900px;margin:4rem auto;padding:2rem;background:#0f0f1a;border-radius:1rem;border:1px solid rgba(0,240,255,0.3);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
-                <h2 style="font-size:1.75rem;font-weight:bold;color:#00f0ff;">OAPS v0.1 Specification</h2>
-                <button onclick="closeSpecPreview()" style="color:#9ca3af;font-size:2rem;background:none;border:none;cursor:pointer;">&times;</button>
-            </div>
-            <div id="specPreview" class="markdown-body" style="color:#e2e8f0;line-height:1.7;"></div>
-        </div>
-    </div>
 
 </body>
 </html>

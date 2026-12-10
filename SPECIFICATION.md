@@ -1,3 +1,4 @@
+```markdown
 # Open Audit Proof Standard - Version 0.1
 
 ## 1. Preamble: A Protocol for Truth
@@ -34,6 +35,8 @@ The proof is a JSON object. The following schema is the single source of truth f
     "auditor",
     "auditScope",
     "reportHash",
+    "reportURI",
+    "supersedes",
     "timestamp"
   ],
   "properties": {
@@ -109,6 +112,15 @@ The proof is a JSON object. The following schema is the single source of truth f
       "pattern": "^[a-f0-9]{64}$",
       "description": "The SHA-256 hash of the final, publicly accessible audit report (e.g., PDF). This immutably links the proof to the human-readable document."
     },
+    "reportURI": {
+      "type": "string",
+      "description": "The URI where the audit report can be downloaded (e.g., ipfs://... or ar://...)."
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^0x[a-f0-9]{64}$",
+      "description": "The proofHash of the previous audit this proof replaces. Use '0x0000000000000000000000000000000000000000000000000000000000000000' if this is a new audit."
+    },
     "timestamp": {
       "type": "string",
       "format": "date-time",
@@ -129,27 +141,38 @@ The proof is a JSON object. The following schema is the single source of truth f
 }
 ```
 
-## 4. The Canon: Rules for Deterministic Hashing
+4. The Canon: Rules for Deterministic Hashing
 
-To ensure global consensus on a proof's cryptographic fingerprint, the JSON object **MUST** be serialized into an identical string by all parties. The rules are absolute:
+To ensure global consensus on a proof's cryptographic fingerprint, the JSON object MUST be serialized into an identical string by all parties. The rules are absolute:
 
 1. Encoding: UTF-8.
 2. Key Ordering: All object members (including nested objects) are ordered lexicographically by their Unicode code points.
 3. Whitespace: No spaces, line breaks, or indentation outside of string values.
 4. Numerals: Integers are serialized without leading zeros, decimal points, or exponent notation. Floating-point numbers are prohibited in required fields.
-5. Strings: Escaped according to JSON standards (e.g., `\"`, `\\`, `\n`).
+5. Strings: Escaped according to JSON standards (e.g., \", \\, \n).
 
-**Example Pseudocode:**
+Example Pseudocode:
+
+⚠️ WARNING: You cannot use JSON.stringify(obj, Object.keys(obj).sort(), '') as it only sorts the top-level keys and will break verification for nested objects. You MUST use a recursive function.
 
 ```javascript
-function canonicalize(proofObject) {
-    return JSON.stringify(proofObject, Object.keys(proofObject).sort(), '');
+function canonicalize(obj) {
+    if (obj === null || typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) return obj.map(canonicalize);
+    const sorted = {};
+    Object.keys(obj).sort().forEach(key => {
+        sorted[key] = canonicalize(obj[key]);
+    });
+    return sorted;
 }
+
+// Usage:
+// const canonicalString = JSON.stringify(canonicalize(proofObject), null, '');
 ```
 
-## 5. Cryptographic Identity & On-Chain Record
+5. Cryptographic Identity & On-Chain Record
 
-### 5.1 The Proof Hash
+5.1 The Proof Hash
 
 The unique identifier of an audit proof is defined as:
 
@@ -157,7 +180,7 @@ The unique identifier of an audit proof is defined as:
 proofHash = keccak256(utf8.encode(canonicalizedProofJsonString))
 ```
 
-### 5.2 The On-Chain Tuple
+5.2 The On-Chain Tuple
 
 The OAPS Registry stores the minimum data required for verification:
 
@@ -167,49 +190,52 @@ struct ProofRecord {
     address auditor;      // The `auditor.id` as an Ethereum address
     address submitter;
     uint256 timestamp;    // Block timestamp of registration
+    string reportURI;     // IPFS/Arweave link to the report
+    bytes32 supersedes;   // The proofHash of the previous audit (0x0 if none)
+    bool revoked;         // True if the auditor retracted this proof
 }
 ```
 
-### 5.3 Workflow
+5.3 Workflow
 
-1. **Generate**: The auditor creates the JSON object, canonicalizes it, and computes the `proofHash`.
-2. **Sign**: The auditor signs the `proofHash` with the private key corresponding to `auditor.id`.
-3. **Register**: The `proofHash` and signature are submitted to the OAPS Registry. The registry verifies the signature matches `auditor.id` and records the hash.
+1. Generate: The auditor creates the JSON object, canonicalizes it, and computes the proofHash.
+2. Sign: The auditor signs the proofHash with the private key corresponding to auditor.id.
+3. Register: The proofHash and signature are submitted to the OAPS Registry. The registry verifies the signature matches auditor.id and records the hash.
 
-## 6. Independent Verification Protocol
+6. Independent Verification Protocol
 
 Any third party can verify a claim without trusting the OAPS organization:
 
-1. **Acquire Data**: Obtain the original audit report and public metadata (project name, commit hash, etc.).
-2. **Reconstruct**: Build the proof JSON from primary sources.
-3. **Recompute**: Canonicalize and hash the JSON to produce `calculatedHash`.
-4. **Query**: Call `registrationTime(calculatedHash)` on the OAPS Registry.
-5. **Verify**: Confirm the registry returns a valid `ProofRecord` where `record.auditor` matches the claimed public key.
-6. **(Optional) Validate**: Check that the `reportHash` matches the downloaded report, and the `commitHash` exists in the project's public repository.
+1. Acquire Data: Obtain the original audit report and public metadata (project name, commit hash, etc.).
+2. Reconstruct: Build the proof JSON from primary sources.
+3. Recompute: Canonicalize and hash the JSON to produce calculatedHash.
+4. Query: Call registrationTime(calculatedHash) on the OAPS Registry.
+5. Verify: Confirm the registry returns a valid ProofRecord where record.auditor matches the claimed public key.
+6. (Optional) Validate: Check that the reportHash matches the downloaded report, and the commitHash exists in the project's public repository.
 
-## 7. Security Considerations & Attack Mitigations
+7. Security Considerations & Attack Mitigations
 
-- **Replay Attacks**: The `auditId` (UUID) ensures the same proof cannot be registered twice. The registry's mapping from `proofHash` to record is unique.
-- **Misrepresentation**: Auditors are responsible for the accuracy of the data in the JSON. The `findingsSummary` is optional and informational only to prevent it from being used as a trust metric.
-- **Signature Malleability**: The registry must use a signature verification method that is not susceptible to malleability (e.g., ECDSA with proper recovery).
-- **Data Availability**: The audit report (`reportHash` source) and code (`commitHash`) must remain publicly accessible for verification. OAPS does not guarantee data availability.
+· Replay Attacks: The auditId (UUID) ensures the same proof cannot be registered twice. The registry's mapping from proofHash to record is unique.
+· Misrepresentation: Auditors are responsible for the accuracy of the data in the JSON. The findingsSummary is optional and informational only to prevent it from being used as a trust metric.
+· Signature Malleability: The registry must use a signature verification method that is not susceptible to malleability (e.g., ECDSA with proper recovery).
+· Data Availability: The audit report (reportHash source) and code (commitHash) must remain publicly accessible for verification. OAPS does not guarantee data availability.
 
-## 8. Versioning & Governance
+8. Versioning & Governance
 
-This is specification **v0.1.0**.
+This is specification v0.1.0.
 
-- **Patch Versions (0.1.x)**: Backward-compatible clarifications or bug fixes.
-- **Minor Versions (0.x.0)**: Backward-compatible additions (e.g., new optional fields).
-- **Major Versions (x.0.0)**: Breaking changes that require a new registry and migration.
+· Patch Versions (0.1.x): Backward-compatible clarifications or bug fixes.
+· Minor Versions (0.x.0): Backward-compatible additions (e.g., new optional fields).
+· Major Versions (x.0.0): Breaking changes that require a new registry and migration.
 
-Amendments to this specification will follow the **OAPS Improvement Proposal (OIP)** process, governed by the protocol's Charter to ensure neutrality and anti-capture.
+Amendments to this specification will follow the OAPS Improvement Proposal (OIP) process, governed by the protocol's Charter to ensure neutrality and anti-capture.
 
 ---
 
-### Footnotes
+Footnotes
 
-1. All hashes are represented as lowercase hexadecimal strings **without** the `0x` prefix in the JSON schema. The `keccak256` function expects a raw byte array.
+1. All hashes are represented as lowercase hexadecimal strings without the 0x prefix in the JSON schema. The keccak256 function expects a raw byte array.
 2. The blockchain identifier should follow the Chainlist naming convention where applicable.
-3. This document is the protocol. Implementations **must** adhere to it exactly to achieve interoperability.
+3. This document is the protocol. Implementations must adhere to it exactly to achieve interoperability.
 
-
+```
