@@ -125,17 +125,6 @@ The proof is a JSON object. The following schema is the single source of truth f
       "type": "string",
       "format": "date-time",
       "description": "ISO 8601 UTC timestamp (e.g., '2025-01-01T12:00:00Z') of proof generation."
-    },
-    "findingsSummary": {
-      "type": "object",
-      "properties": {
-        "critical": { "type": "integer", "minimum": 0, "default": 0 },
-        "high": { "type": "integer", "minimum": 0, "default": 0 },
-        "medium": { "type": "integer", "minimum": 0, "default": 0 },
-        "low": { "type": "integer", "minimum": 0, "default": 0 },
-        "informational": { "type": "integer", "minimum": 0, "default": 0 }
-      },
-      "description": "OPTIONAL. Summary counts. Included for indexing only. Does NOT imply completeness or accuracy and is NOT a trust signal."
     }
   }
 }
@@ -216,7 +205,7 @@ Any third party can verify a claim without trusting the OAPS organization:
 7. Security Considerations & Attack Mitigations
 
 · Replay Attacks: The auditId (UUID) ensures the same proof cannot be registered twice. The registry's mapping from proofHash to record is unique.
-· Misrepresentation: Auditors are responsible for the accuracy of the data in the JSON. The findingsSummary is optional and informational only to prevent it from being used as a trust metric.
+· Misrepresentation: Auditors are responsible for the accuracy of the data in the JSON. OAPS only guarantees the existence and integrity of the proof, not the quality of the audit.
 · Signature Malleability: The registry must use a signature verification method that is not susceptible to malleability (e.g., ECDSA with proper recovery).
 · Data Availability: The audit report (reportHash source) and code (commitHash) must remain publicly accessible for verification. OAPS does not guarantee data availability.
 

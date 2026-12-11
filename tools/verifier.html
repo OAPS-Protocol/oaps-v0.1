@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <title>OAPS - Verifier</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Tailwind + custom config -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              'oaps-bg': '#05050a',
+              'oaps-neon': '#00f0ff',
+              'oaps-success': '#22c55e',
+              'oaps-error': '#ef4444',
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Ethers.js for read-only contract calls -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+    <style>
+      body {
+        background: linear-gradient(to bottom right, #05050a, #000000);
+        color: #e2e8f0;
+        font-family: 'Inter', system-ui, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+      .font-mono { font-family: 'JetBrains Mono', monospace; }
+      .glass {
+        background: rgba(20, 20, 40, 0.6);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(0, 240, 255, 0.2);
+        border-radius: 1rem;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        width: 100%;
+        max-width: 600px;
+      }
+      .status-box {
+        background: rgba(0,0,0,0.5);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        word-break: break-all;
+        margin-top: 1rem;
+      }
+      a { color: #00f0ff; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <div class="glass p-8">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-white mb-2">🛡️ OAPS Verifier</h1>
+            <p class="text-gray-400">Independent verification of audit existence & integrity.</p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" class="text-center hidden">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-oaps-neon border-t-transparent rounded-full mb-4"></div>
+            <p class="text-oaps-neon">Querying Sepolia Registry...</p>
+        </div>
+
+        <!-- Error/Missing State -->
+        <div id="errorState" class="hidden text-center">
+            <div class="text-5xl mb-4">❌</div>
+            <h2 class="text-2xl font-bold text-oaps-error mb-2">Proof Not Found</h2>
+            <p class="text-gray-400 mb-4" id="errorMessage">No proof hash provided in the URL.</p>
+            <p class="text-sm text-gray-500">Expected format: <code>?hash=0x...</code></p>
+        </div>
+
+        <!-- Success State -->
+        <div id="successState" class="hidden">
+            <div class="text-center mb-6">
+                <div class="text-5xl mb-2">✅</div>
+                <h2 class="text-2xl font-bold text-oaps-success">Proof Verified!</h2>
+                <p class="text-gray-400 text-sm mt-1">This audit is registered and immutable.</p>
+            </div>
+
+            <div id="revokedWarning" class="hidden bg-red-900/50 border border-red-500 text-red-200 p-4 rounded-lg mb-4 text-center">
+                ⚠️ <strong>WARNING:</strong> The auditor has revoked this proof.
+            </div>
+
+            <div class="status-box text-sm space-y-3">
+                <p><strong>Proof Hash:</strong><br><span class="font-mono text-xs text-gray-400" id="resHash"></span></p>
+                <p><strong>Auditor:</strong><br><span class="font-mono text-oaps-neon" id="resAuditor"></span></p>
+                <p><strong>Registered On:</strong><br><span id="resTimestamp"></span></p>
+                <p><strong>Report Link:</strong><br><a href="#" target="_blank" id="resURI"></a></p>
+            </div>
+        </div>
+
+        <div class="text-center mt-8 border-t border-gray-800 pt-4">
+            <a href="https://oaps-signer-dapp.vercel.app" class="text-sm text-gray-500 hover:text-white">← Back to OAPS Registry</a>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const REGISTRY_ADDRESS = "0xE2b894dC39DA79331c99B509cF70A4a470323217";
+        const RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com";
+        const contractABI = [
+            "function verifyProof(bytes32 _proofHash) external view returns (tuple(address auditor, uint256 timestamp, string reportURI, bytes32 supersedes, bool revoked))"
+        ];
+
+        async function verify() {
+            // Get hash from URL (?hash=0x...)
+            const urlParams = new URLSearchParams(window.location.search);
+            const proofHash = urlParams.get('hash');
+
+            document.getElementById('loadingState').classList.remove('hidden');
+
+            if (!proofHash || !proofHash.startsWith('0x') || proofHash.length !== 66) {
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('errorState').classList.remove('hidden');
+                document.getElementById('errorMessage').textContent = "Invalid or missing proof hash in URL.";
+                return;
+            }
+
+            try {
+                // Connect to Sepolia read-only
+                const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
+                const contract = new ethers.Contract(REGISTRY_ADDRESS, contractABI, provider);
+
+                // Query contract
+                const record = await contract.verifyProof(proofHash);
+
+                // If timestamp is 0, it doesn't exist
+                if (record.timestamp.toString() === '0') {
+                    document.getElementById('loadingState').classList.add('hidden');
+                    document.getElementById('errorState').classList.remove('hidden');
+                    document.getElementById('errorMessage').textContent = "This proof has not been registered on-chain.";
+                    return;
+                }
+
+                // Populate Success State
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('successState').classList.remove('hidden');
+
+                document.getElementById('resHash').textContent = proofHash;
+
+                // Resolve ENS name (via public API for simplicity, works cross-chain)
+                let displayName = record.auditor;
+                try {
+                    const ensRes = await fetch(`https://api.ensideas.com/ens/resolve/${record.auditor}`);
+                    const ensData = await ensRes.json();
+                    if (ensData.name) {
+                        displayName = `${ensData.name} (${record.auditor.slice(0,6)}...${record.auditor.slice(-4)})`;
+                    }
+                } catch (e) {
+                    console.log("ENS lookup failed, using raw address.");
+                }
+                document.getElementById('resAuditor').textContent = displayName;
+
+                const date = new Date(Number(record.timestamp) * 1000).toLocaleString();
+                document.getElementById('resTimestamp').textContent = date;
+
+                const uriLink = document.getElementById('resURI');
+                uriLink.textContent = record.reportURI;
+                // Convert IPFS to HTTP gateway for clickable links
+                if (record.reportURI.startsWith('ipfs://')) {
+                    uriLink.href = record.reportURI.replace('ipfs://', 'https://ipfs.io/ipfs/');
+                } else {
+                    uriLink.href = record.reportURI;
+                }
+
+                if (record.revoked) {
+                    document.getElementById('revokedWarning').classList.remove('hidden');
+                }
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('errorState').classList.remove('hidden');
+                document.getElementById('errorMessage').textContent = "Error querying blockchain: " + error.message;
+            }
+        }
+
+        // Run on load
+        window.addEventListener('load', verify);
+    </script>
+
+</body>
+</html>

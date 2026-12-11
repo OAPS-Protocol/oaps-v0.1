@@ -156,6 +156,18 @@
             </div>
         </header>
 
+        <!-- QUICK VERIFY SEARCH BOX -->
+        <div class="glass p-6 md:p-8 bg-oaps-neon/5 border-oaps-neon/40">
+            <h3 class="text-xl font-semibold text-white mb-4">🔍 Verify an Audit Proof</h3>
+            <p class="text-sm text-gray-400 mb-4">Paste an OAPS Proof Hash below to instantly verify its existence, integrity, and view the audit report.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="quickVerifyInput" placeholder="0x..." class="flex-1 font-mono text-sm"/>
+                <button id="quickVerifyButton" class="btn-primary px-8 py-3 rounded-xl whitespace-nowrap text-sm font-bold">
+                    Verify Now
+                </button>
+            </div>
+        </div>
+
         <!-- 1. Network & Wallet -->
         <div class="glass p-6 md:p-8">
             <h3 class="text-2xl font-semibold text-oaps-neon mb-6">1. Network & Wallet</h3>
@@ -212,26 +224,6 @@
             <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Supersedes (Previous Proof Hash, optional):</strong></label>
             <input type="text" id="supersedes" placeholder="0x0000... (leave blank if new)" class="mb-6"/>
 
-            <p class="text-sm font-medium text-gray-300 mb-4"><strong>Findings Summary (Optional):</strong></p>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Critical</label>
-                    <input type="number" id="findingsCritical" min="0" value="0"/>
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">High</label>
-                    <input type="number" id="findingsHigh" min="0" value="0"/>
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Medium</label>
-                    <input type="number" id="findingsMedium" min="0" value="0"/>
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Low</label>
-                    <input type="number" id="findingsLow" min="0" value="0"/>
-                </div>
-            </div>
-
             <button id="buildProofButton" class="btn-primary px-8 py-5 rounded-xl text-lg w-full">
                 🛠️ Build Proof & Generate Hash
             </button>
@@ -241,6 +233,13 @@
                     <h4 class="text-xl font-semibold text-oaps-success mb-3">✅ Proof Hash Generated!</h4>
                     <p class="text-gray-300 mb-2"><strong>Your Proof Hash (ready to sign):</strong></p>
                     <div class="status text-oaps-neon font-medium text-sm" id="generatedHash"></div>
+
+                    <div class="mt-4">
+                        <a id="verifyLink" href="#" target="_blank" class="inline-block bg-gray-800 text-oaps-neon border border-oaps-neon/30 px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition">
+                            🛡️ Open Independent Verifier
+                        </a>
+                    </div>
+
                     <p class="text-sm text-gray-400 mt-3">
                         <small>This hash has been auto-filled below. Continue to sign it with your wallet.</small>
                     </p>
@@ -411,11 +410,6 @@
                     supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
                 }
 
-                const findingsCritical = parseInt(document.getElementById('findingsCritical').value) || 0;
-                const findingsHigh = parseInt(document.getElementById('findingsHigh').value) || 0;
-                const findingsMedium = parseInt(document.getElementById('findingsMedium').value) || 0;
-                const findingsLow = parseInt(document.getElementById('findingsLow').value) || 0;
-
                 console.log("📝 Form values collected:", {
                     auditId, projectName, projectAddress, blockchain,
                     auditorId, commitHash, reportHash, reportURI, supersedes
@@ -453,15 +447,6 @@
                     timestamp: new Date().toISOString().split('.')[0] + 'Z'
                 };
 
-                if (findingsCritical > 0 || findingsHigh > 0 || findingsMedium > 0 || findingsLow > 0) {
-                    proof.findingsSummary = {
-                        critical: findingsCritical,
-                        high: findingsHigh,
-                        medium: findingsMedium,
-                        low: findingsLow
-                    };
-                }
-
                 console.log("📦 Proof object built:", proof);
 
                 console.log("🔢 Starting canonicalization...");
@@ -475,6 +460,9 @@
                 document.getElementById('generatedHash').textContent = proofHash;
                 document.getElementById('generatedOutput').style.display = 'block';
                 document.getElementById('proofHashInput').value = proofHash;
+
+                // Set the verifier link
+                document.getElementById('verifyLink').href = `verifier.html?hash=${proofHash}`;
 
                 document.getElementById('signButton').disabled = false;
 
@@ -595,16 +583,16 @@
                 if (!supersedes) {
                     supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
                 }
-                
+
                 // Bundle the proofHash, reportURI, and supersedes to prevent front-running
                 const payloadHash = ethers.utils.solidityKeccak256(
                     ["bytes32", "string", "bytes32"],
                     [proofHash, reportURI, supersedes]
                 );
-                
+
                 // Sign the bundled payload hash
                 const signature = await signer.signMessage(ethers.utils.arrayify(payloadHash));
-                
+
                 document.getElementById('signatureOutput').textContent = signature;
                 document.getElementById('signatureOutput').style.color = "blue";
                 document.getElementById('registerButton').disabled = false;
@@ -632,13 +620,13 @@
                 if (!supersedes) {
                     supersedes = "0x0000000000000000000000000000000000000000000000000000000000000000";
                 }
-                
+
                 const tx = await contract.registerProof(proofHash, signature, reportURI, supersedes);
-                
+
                 document.getElementById('transactionResult').innerHTML =
                     `<span class="success">✅ Transaction sent: ${tx.hash}</span><br>
                      <a href="${SEPOLIA_CONFIG.explorer}/tx/${tx.hash}" target="_blank">View on Etherscan</a>`;
-                
+
                 const receipt = await tx.wait();
                 document.getElementById('transactionResult').innerHTML +=
                     `<br><span class="success">✔️ Confirmed in block ${receipt.blockNumber}</span>`;
@@ -663,8 +651,8 @@
             }
             try {
                 const record = await contract.verifyProof(proofHash);
-                const timestamp = record.timestamp; 
-                
+                const timestamp = record.timestamp;
+
                 if (timestamp.toString() === '0') {
                     document.getElementById('verificationResult').innerHTML =
                         `<span class="error">❌ Proof not found in registry (timestamp: 0)</span>`;
@@ -682,6 +670,17 @@
                 document.getElementById('verificationResult').innerHTML =
                     `<span class="error">❌ Error: ${err.message}</span>`;
             }
+        };
+
+        // Quick Verify Logic
+        document.getElementById('quickVerifyButton').onclick = () => {
+            const hash = document.getElementById('quickVerifyInput').value.trim();
+            if (!hash.startsWith('0x') || hash.length !== 66) {
+                alert("❌ Please enter a valid 66-character Proof Hash (0x + 64 chars).");
+                return;
+            }
+            // Redirect to the verifier page with the hash
+            window.location.href = `verifier.html?hash=${hash}`;
         };
 
         // Initialize
