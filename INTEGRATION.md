@@ -11,7 +11,7 @@ This guide explains how a DeFi protocol, dApp, or wallet can integrate OAPS to d
 - **Zero Maintenance:** You don't need to host audit PDFs. You only need the `proofHash`.
 - **Non-Custodial:** Users don't need to connect a wallet to verify a proof.
 
-## The 3 Integration Options
+## The 4 Integration Options
 
 ### Option 1: The "Verify Now" Link (Easiest)
 If you have an audit and know its `proofHash`, simply link to our hosted verifier.
@@ -22,9 +22,23 @@ If you have an audit and know its `proofHash`, simply link to our hosted verifie
 </a>
 ```
 
-Option 2: The "Quick Verify" Widget (Recommended)
+Option 2: The Embeddable Iframe Widget (Recommended)
 
-Add a small form on your website where users can paste a proof hash to verify it themselves. This is useful for "Trust Centers" or "Security" pages.
+Embed the OAPS verifier directly into your website. It will render without headers or footers, blending natively into your UI.
+
+```html
+<iframe 
+    src="https://oaps-signer-dapp.vercel.app/verifier.html?hash=0xYOUR_PROOF_HASH&embed=true" 
+    width="100%" 
+    height="400" 
+    style="border:none; border-radius:12px; overflow:hidden;" 
+    title="OAPS Audit Verifier">
+</iframe>
+```
+
+Option 3: The "Quick Verify" Search Box
+
+Add a small form on your website where users can paste a proof hash to verify it themselves. Useful for "Trust Centers" or "Security" pages.
 
 ```html
 <div style="padding: 20px; border-radius: 8px; background: #111; color: white;">
@@ -36,7 +50,7 @@ Add a small form on your website where users can paste a proof hash to verify it
 </div>
 ```
 
-Option 3: The API (Advanced / Backend)
+Option 4: The API (Advanced / Backend)
 
 If you want to display the audit data directly on your site (e.g., "Audited by Certik on 2025-01-01"), you can query the OAPS Registry directly.
 

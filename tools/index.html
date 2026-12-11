@@ -152,7 +152,7 @@
             <h1 class="text-4xl md:text-5xl font-bold text-white glow-text">🔐 OAPS v0.1 - Proof Builder & Registry</h1>
             <p class="text-lg text-gray-300 mt-3">Build a canonical audit proof, generate its hash, sign it, and register it on-chain.</p>
             <div class="mt-4 inline-block px-5 py-2 bg-red-900/50 border border-red-600/50 rounded-full text-red-300 text-sm font-medium">
-                ⚠️ Sepolia Testnet required – prevents real ETH loss
+                ⚠️ Testnet required – prevents real ETH loss
             </div>
         </header>
 
@@ -171,6 +171,13 @@
         <!-- 1. Network & Wallet -->
         <div class="glass p-6 md:p-8">
             <h3 class="text-2xl font-semibold text-oaps-neon mb-6">1. Network & Wallet</h3>
+
+            <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Target Registry Network:</strong></label>
+            <select id="targetNetwork" class="mb-6">
+                <option value="sepolia">Ethereum Sepolia</option>
+                <option value="baseSepolia">Base Sepolia</option>
+            </select>
+
             <div id="networkStatus" class="status mb-6">Checking network...</div>
             <button id="connectButton" disabled class="btn-primary px-8 py-4 rounded-xl text-lg w-full md:w-auto">
                 🦊 Connect MetaMask
@@ -200,13 +207,14 @@
             <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Contract Address:</strong></label>
             <input type="text" id="projectAddress" class="mb-6"/>
 
-            <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Blockchain:</strong></label>
+            <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Blockchain (for metadata):</strong></label>
             <select id="blockchain" class="mb-6">
                 <option value="ethereum">Ethereum</option>
                 <option value="arbitrum">Arbitrum</option>
                 <option value="polygon">Polygon</option>
                 <option value="base">Base</option>
                 <option value="sepolia">Sepolia (Testnet)</option>
+                <option value="base-sepolia">Base Sepolia (Testnet)</option>
             </select>
 
             <label class="block text-sm font-medium text-gray-300 mb-2"><strong>Auditor Ethereum Address (Your ID):</strong></label>
@@ -268,7 +276,7 @@
                 <code class="contract-display text-oaps-neon" id="registryContractDisplay">
                     0xE2b894dC39DA79331c99B509cF70A4a470323217
                 </code>
-                <span class="network-badge sepolia ml-3">Sepolia</span>
+                <span class="network-badge sepolia ml-3" id="networkBadgeDisplay">Sepolia</span>
             </p>
             <button id="registerButton" disabled class="btn-primary px-8 py-5 rounded-xl text-lg w-full">
                 📝 Register Proof (Send Transaction)
@@ -290,7 +298,8 @@
         <!-- New Section: Live Registered Proofs (Pilots) -->
         <div class="glass p-6 md:p-8">
             <h3 class="text-2xl font-semibold text-oaps-neon mb-6">Live Registered Proofs (Pilots)</h3>
-            <p class="text-gray-300 mb-4">These immutable proofs are already on Sepolia — verify them via Etherscan or by recreating the JSON hash!</p>
+            <p class="text-gray-300 mb-4">These immutable proofs are already on Sepolia (V0 Contract) — verify them via Etherscan or by recreating the JSON hash!</p>
+            <p class="text-sm text-yellow-400 mb-4">⚠️ Note: These proofs were registered on the V0 contract. The Verifier above only queries the new V1 contract.</p>
 
             <div class="pilot-card">
               <strong>Guard Check Pilot</strong><br>
@@ -317,10 +326,10 @@
 
         <!-- Footer -->
         <div class="text-center text-gray-500 text-sm mt-12 pt-8 border-t border-gray-800/50">
-            <p><strong>⚠️ Safety Notice:</strong> This dApp automatically enforces Sepolia Testnet to prevent accidental real ETH transactions.</p>
+            <p><strong>⚠️ Safety Notice:</strong> This dApp automatically enforces Testnet to prevent accidental real ETH transactions.</p>
             <p class="mt-2"><strong>Workflow:</strong> Build Proof → Connect → Sign → Register → Verify.</p>
             <p class="mt-2">
-                <strong>Network:</strong> Sepolia Testnet only |
+                <strong>Network:</strong> Testnet only |
                 <strong>Contract:</strong> Verified on
                 <a href="https://sepolia.etherscan.io/address/0xE2b894dC39DA79331c99B509cF70A4a470323217" target="_blank" class="text-oaps-neon hover:underline" id="etherscanContractLink">
                     Etherscan
@@ -349,13 +358,26 @@
 
     <script>
         // ==================== CONFIGURATION ====================
-        const SEPOLIA_CONFIG = {
-            chainId: "0xaa36a7",
-            chainName: "Sepolia",
-            registry: "0xE2b894dC39DA79331c99B509cF70A4a470323217", // Updated to V1
-            explorer: "https://sepolia.etherscan.io",
-            rpcUrl: "https://rpc.sepolia.org"
+        const NETWORKS = {
+            sepolia: {
+                chainId: "0xaa36a7",
+                chainName: "Sepolia",
+                registry: "0xE2b894dC39DA79331c99B509cF70A4a470323217",
+                explorer: "https://sepolia.etherscan.io",
+                rpcUrl: "https://rpc.sepolia.org",
+                currency: { name: 'Sepolia ETH', symbol: 'ETH', decimals: 18 }
+            },
+            baseSepolia: {
+                chainId: "0x14a34", // 84532 in hex
+                chainName: "Base Sepolia",
+                registry: "0x83e7593D3c8343437d92094d9485D6eDBfF89131",
+                explorer: "https://sepolia.basescan.org",
+                rpcUrl: "https://sepolia.base.org",
+                currency: { name: 'Base Sepolia ETH', symbol: 'ETH', decimals: 18 }
+            }
         };
+
+        let activeNetwork = NETWORKS.sepolia;
 
         // ✅ UPDATED ABI FOR V1
         const contractABI = [
@@ -476,7 +498,7 @@
             }
         };
 
-        async function checkAndSwitchToSepolia() {
+        async function checkAndSwitchNetwork(network) {
             const networkStatus = document.getElementById('networkStatus');
             if (typeof window.ethereum === 'undefined') {
                 networkStatus.innerHTML = '<span class="error"> ❌ MetaMask not detected.</span>';
@@ -484,45 +506,39 @@
             }
             try {
                 const currentChainId = await window.ethereum.request({ method: 'eth_chainId' });
-                if (currentChainId === SEPOLIA_CONFIG.chainId) {
-                    networkStatus.innerHTML = `<span class="success">✅ Connected to Sepolia</span> <span class="network-badge sepolia">Sepolia</span>`;
+                if (currentChainId === network.chainId) {
+                    networkStatus.innerHTML = `<span class="success">✅ Connected to ${network.chainName}</span>`;
                     document.getElementById('connectButton').disabled = false;
                     return true;
                 }
-                let networkName = "Unknown";
-                switch(currentChainId) {
-                    case "0x1": networkName = "Ethereum Mainnet"; break;
-                    case "0xaa36a7": networkName = "Sepolia"; break;
-                    default: networkName = `Chain ID: ${parseInt(currentChainId)}`;
-                }
-                networkStatus.innerHTML = `<span class="warning">⚠️ Current network: ${networkName}</span> <span class="network-badge other">Wrong Network</span>`;
+
                 try {
-                    networkStatus.innerHTML += `<br><span class="warning">⏳ Switching to Sepolia...</span>`;
+                    networkStatus.innerHTML = `<span class="warning">⏳ Switching to ${network.chainName}...</span>`;
                     await window.ethereum.request({
                         method: 'wallet_switchEthereumChain',
-                        params: [{ chainId: SEPOLIA_CONFIG.chainId }],
+                        params: [{ chainId: network.chainId }],
                     });
-                    networkStatus.innerHTML = `<span class="success">✅ Switched to Sepolia</span> <span class="network-badge sepolia">Sepolia</span>`;
+                    networkStatus.innerHTML = `<span class="success">✅ Switched to ${network.chainName}</span>`;
                     document.getElementById('connectButton').disabled = false;
                     return true;
                 } catch (switchError) {
                     if (switchError.code === 4902) {
-                        networkStatus.innerHTML += `<br><span class="warning">⏳ Adding Sepolia network...</span>`;
+                        networkStatus.innerHTML = `<span class="warning">⏳ Adding ${network.chainName} network...</span>`;
                         await window.ethereum.request({
                             method: 'wallet_addEthereumChain',
                             params: [{
-                                chainId: SEPOLIA_CONFIG.chainId,
-                                chainName: 'Sepolia Testnet',
-                                nativeCurrency: { name: 'Sepolia ETH', symbol: 'ETH', decimals: 18 },
-                                rpcUrls: [SEPOLIA_CONFIG.rpcUrl],
-                                blockExplorerUrls: [SEPOLIA_CONFIG.explorer]
+                                chainId: network.chainId,
+                                chainName: network.chainName,
+                                nativeCurrency: network.currency,
+                                rpcUrls: [network.rpcUrl],
+                                blockExplorerUrls: [network.explorer]
                             }],
                         });
-                        networkStatus.innerHTML = `<span class="success">✅ Sepolia added and connected</span> <span class="network-badge sepolia">Sepolia</span>`;
+                        networkStatus.innerHTML = `<span class="success">✅ ${network.chainName} added and connected</span>`;
                         document.getElementById('connectButton').disabled = false;
                         return true;
                     }
-                    networkStatus.innerHTML = `<span class="error">❌ Please switch to Sepolia manually</span>`;
+                    networkStatus.innerHTML = `<span class="error">❌ Please switch to ${network.chainName} manually</span>`;
                     return false;
                 }
             } catch (error) {
@@ -532,7 +548,7 @@
         }
 
         document.getElementById('connectButton').onclick = async () => {
-            const networkOk = await checkAndSwitchToSepolia();
+            const networkOk = await checkAndSwitchNetwork(activeNetwork);
             if (!networkOk) return;
             try {
                 const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
@@ -541,8 +557,10 @@
                 userAddress = await signer.getAddress();
                 document.getElementById('accountAddress').textContent = userAddress;
                 document.getElementById('accountAddress').style.color = "green";
-                contract = new ethers.Contract(SEPOLIA_CONFIG.registry, contractABI, signer);
-                console.log("✅ Connected to Sepolia:", userAddress);
+
+                contract = new ethers.Contract(activeNetwork.registry, contractABI, signer);
+                console.log(`✅ Connected to ${activeNetwork.chainName}:`, userAddress);
+
                 document.getElementById('connectButton').disabled = true;
                 document.getElementById('connectButton').textContent = "✅ Connected";
 
@@ -552,12 +570,11 @@
                 }
 
                 window.ethereum.on('chainChanged', async (chainId) => {
-                    console.log("Network changed to:", chainId);
-                    if (chainId === SEPOLIA_CONFIG.chainId) {
+                    if (chainId === activeNetwork.chainId) {
                         location.reload();
                     } else {
                         document.getElementById('networkStatus').innerHTML =
-                            `<span class="error">⚠️ Switched away from Sepolia. Please switch back.</span>`;
+                            `<span class="error">⚠️ Switched away from ${activeNetwork.chainName}. Please switch back.</span>`;
                         document.getElementById('connectButton').disabled = true;
                     }
                 });
@@ -625,7 +642,7 @@
 
                 document.getElementById('transactionResult').innerHTML =
                     `<span class="success">✅ Transaction sent: ${tx.hash}</span><br>
-                     <a href="${SEPOLIA_CONFIG.explorer}/tx/${tx.hash}" target="_blank">View on Etherscan</a>`;
+                     <a href="${activeNetwork.explorer}/tx/${tx.hash}" target="_blank">View on Explorer</a>`;
 
                 const receipt = await tx.wait();
                 document.getElementById('transactionResult').innerHTML +=
@@ -683,11 +700,38 @@
             window.location.href = `verifier.html?hash=${hash}`;
         };
 
+        // Handle Network Selection Change
+        document.getElementById('targetNetwork').onchange = (e) => {
+            const selected = e.target.value;
+            activeNetwork = NETWORKS[selected];
+
+            // SAVE THE CHOICE TO LOCALSTORAGE
+            localStorage.setItem('oaps_network', selected);
+
+            // Update UI
+            document.getElementById('registryContractDisplay').innerText = activeNetwork.registry;
+            document.getElementById('networkBadgeDisplay').innerText = activeNetwork.chainName;
+            document.getElementById('etherscanContractLink').href = `${activeNetwork.explorer}/address/${activeNetwork.registry}`;
+
+            // If already connected, ask MetaMask to switch
+            if (signer) {
+                checkAndSwitchNetwork(activeNetwork);
+            }
+        };
+
         // Initialize
         window.addEventListener('load', async () => {
-            await checkAndSwitchToSepolia();
-            document.getElementById('registryContractDisplay').innerText = SEPOLIA_CONFIG.registry;
-            document.getElementById('etherscanContractLink').href = `${SEPOLIA_CONFIG.explorer}/address/${SEPOLIA_CONFIG.registry}`;
+            // Load saved network from localStorage
+            const savedNetwork = localStorage.getItem('oaps_network');
+            if (savedNetwork && NETWORKS[savedNetwork]) {
+                activeNetwork = NETWORKS[savedNetwork];
+                document.getElementById('targetNetwork').value = savedNetwork;
+            }
+
+            await checkAndSwitchNetwork(activeNetwork);
+            document.getElementById('registryContractDisplay').innerText = activeNetwork.registry;
+            document.getElementById('networkBadgeDisplay').innerText = activeNetwork.chainName;
+            document.getElementById('etherscanContractLink').href = `${activeNetwork.explorer}/address/${activeNetwork.registry}`;
         });
 
         // Specification Preview Modal

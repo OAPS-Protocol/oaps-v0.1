@@ -59,12 +59,29 @@
       }
       a { color: #00f0ff; text-decoration: none; }
       a:hover { text-decoration: underline; }
+
+      body.embed-mode {
+        background: transparent !important;
+        min-height: auto;
+        padding: 0;
+      }
+      body.embed-mode .glass {
+        background: transparent !important;
+        backdrop-filter: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      body.embed-mode .status-box {
+        background: transparent !important;
+        border: 1px solid rgba(0, 240, 255, 0.2);
+      }
     </style>
 </head>
 <body>
 
     <div class="glass p-8">
-        <div class="text-center mb-8">
+        <div id="mainHeader" class="text-center mb-8">
             <h1 class="text-3xl font-bold text-white mb-2">🛡️ OAPS Verifier</h1>
             <p class="text-gray-400">Independent verification of audit existence & integrity.</p>
         </div>
@@ -103,12 +120,20 @@
             </div>
         </div>
 
-        <div class="text-center mt-8 border-t border-gray-800 pt-4">
+        <div id="mainFooter" class="text-center mt-8 border-t border-gray-800 pt-4">
             <a href="https://oaps-signer-dapp.vercel.app" class="text-sm text-gray-500 hover:text-white">← Back to OAPS Registry</a>
         </div>
     </div>
 
     <script>
+        // Check for Embed Mode
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('embed') === 'true') {
+            document.body.classList.add('embed-mode');
+            document.getElementById('mainHeader').style.display = 'none';
+            document.getElementById('mainFooter').style.display = 'none';
+        }
+
         // Configuration
         const REGISTRY_ADDRESS = "0xE2b894dC39DA79331c99B509cF70A4a470323217";
         const RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com";
@@ -118,7 +143,6 @@
 
         async function verify() {
             // Get hash from URL (?hash=0x...)
-            const urlParams = new URLSearchParams(window.location.search);
             const proofHash = urlParams.get('hash');
 
             document.getElementById('loadingState').classList.remove('hidden');
